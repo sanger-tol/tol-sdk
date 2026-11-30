@@ -148,6 +148,7 @@ class TestBoardBlueprintCopyEntity:
         assert payload['title'] == 'Board Copy'
         assert payload['type'] == 'board'
         assert payload['id'] == 'b_boardcopy12'
+        assert payload['web_app'] == 'app1'
         assert payload['order'] == ['v_viewcopy123']
         assert 'v_viewcopy123' in payload['children']
 
@@ -155,6 +156,11 @@ class TestBoardBlueprintCopyEntity:
         assert 'board' in inserted_types
         assert 'view' in inserted_types
         assert 'view_board' in inserted_types
+        board_insert = next(
+            call for call in cast(MagicMock, board_ds).insert.call_args_list
+            if call.args[0] == 'board'
+        )
+        assert board_insert.args[1][0].to_one_relationships['web_app'].id == 'app1'
 
     def test_copy_entity__view_and_children_201(
         self,

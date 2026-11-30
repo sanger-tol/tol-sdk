@@ -161,6 +161,7 @@ def create_board(
     *,
     board_ds: SqlDataSource,
     user_id: str,
+    web_app: str,
     ctx_getter: CtxGetter
 ) -> tuple[dict[str, Any], int]:
     """
@@ -169,6 +170,7 @@ def create_board(
     Args:
         board_ds (SqlDataSource): The data source for board entities.
         user_id (str): The ID of the user creating the board.
+        web_app (str): The ID of the web app that owns the board.
 
     Returns:
         tuple[dict[str, Any], int]: The created board and HTTP status code.
@@ -180,6 +182,10 @@ def create_board(
     board_id = generate_entity_id(board_type)
 
     with board_ds.get_session() as session:
+
+        web_app_obj = session.get_one('web_app', web_app)
+        if web_app_obj is None:
+            raise NotFoundError('web_app')
 
         user_stub = session.data_object_factory(
             type_='user',
@@ -196,7 +202,7 @@ def create_board(
                 'filter': {},
                 'config': {},
             },
-            to_one={'user': user_obj},
+            to_one={'user': user_obj, 'web_app': web_app_obj},
         )
         session.insert(board_type, [board_obj])
 
