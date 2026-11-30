@@ -484,6 +484,15 @@ def create_standard_models(
             foreign_keys=[user_id]
         )
 
+        web_app_id: Mapped[str] = mapped_column(
+            ForeignKey('web_app.id'),
+            nullable=False
+        )
+        web_app: Mapped['WebApp'] = relationship(  # noqa F821
+            back_populates='boards',
+            foreign_keys=[web_app_id]
+        )
+
     class EntityDiff(base_model_class):
         __tablename__ = 'entity_diff'
 
@@ -689,6 +698,11 @@ def create_standard_models(
             nullable=False,
             default={},
             server_default='{}'  # noqa P103
+        )
+
+        boards: Mapped[list[Board]] = relationship(
+            back_populates='web_app',
+            foreign_keys=[Board.web_app_id]
         )
 
     class _UserMixin:
