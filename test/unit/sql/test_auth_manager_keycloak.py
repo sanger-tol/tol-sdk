@@ -42,6 +42,8 @@ class TestDbAuthManagerKeycloak:
         token_subject: str = 'SUBJECT NOT RELEVANT FOR THIS TEST',
         db_user_data: dict | None = None,
         db_keycloak_info_data: list[dict] | None = None,
+        default_roles: dict | None = None,
+        email_verified: bool = False,
     ) -> tuple[str, DbAuthManager, object, object]:
         for environment in ('dev', 'staging', 'production'):
             monkeypatch.setenv(
@@ -62,6 +64,7 @@ class TestDbAuthManagerKeycloak:
                 'exp': int((datetime.now() + timedelta(hours=1)).timestamp()),
                 'name': 'testname',
                 'email': 'company@example.com',
+                'email_verified': email_verified,
             },
             private_key,
             algorithm='RS256',
@@ -72,6 +75,7 @@ class TestDbAuthManagerKeycloak:
         monkeypatch.setattr(jwt, 'PyJWKClient', lambda *_args, **_kwargs: mock_client)
 
         base = model_base()
+
         models = create_models(
             base,
             'user',
@@ -96,12 +100,20 @@ class TestDbAuthManagerKeycloak:
             {},
             None,
             True,
+            'app' if default_roles is not None else None,
         )
 
         with session_factory() as session:
+            if default_roles is not None:
+                datasource = SimpleNamespace(
+                    get_one=lambda object_type, id_: SimpleNamespace(default_roles=default_roles)
+                )
+                monkeypatch.setattr('tol.sql.auth.blueprint.quasar', lambda: datasource)
+                session.add(models.role_class(name='reader'))
+                session.commit()
             users = []
             for user_data in ([db_user_data] if db_user_data else []):
-                user = models.user_class.get_or_create(
+                user, _ = models.user_class.get_or_create(
                     session,
                     user_data['oidc_id'],
                     name=user_data['name'],
@@ -346,3 +358,57 @@ class TestDbAuthManagerKeycloak:
             assert keycloak_infos[0].environment == 'https://keycloak.com/dev'
 
         assert context.authenticated
+
+    @pytest.mark.parametrize('verified', [True, False])
+    def test_default_roles_for_new_keycloak_user(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        jwt_keys: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey],
+        verified: bool,
+    ) -> None:
+        token, manager, models, session_factory = self.set_up_test(
+            monkeypatch,
+            jwt_keys,
+            token_issuer='https://keycloak.com/dev',
+            token_audience='quasar',
+            token_subject='user-keycloak-id',
+            default_roles={r'.+@example\.com': ['reader']},
+            email_verified=verified,
+        )
+        context = AuthContext()
+        if verified:
+            manager.authenticate(context, token)
+            assert context.roles == ['reader']
+            manager.authenticate(context, token)
+        else:
+            with pytest.raises(ForbiddenError):
+                manager.authenticate(context, token)
+
+        with session_factory() as session:
+            assert session.query(models.user_class).count() == int(verified)
+            assert session.query(models.role_binding_class).count() == int(verified)
+
+    def test_existing_keycloak_user_does_not_receive_default_roles(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        jwt_keys: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey],
+    ) -> None:
+        token, manager, models, session_factory = self.set_up_test(
+            monkeypatch,
+            jwt_keys,
+            token_issuer='https://keycloak.com/dev',
+            token_audience='quasar',
+            token_subject='user-keycloak-id',
+            default_roles={r'.+@example\.com': ['reader']},
+            email_verified=True,
+            db_user_data={
+                'name': 'testname',
+                'email': 'company@example.com',
+                'oidc_id': 'company@example.com',
+            },
+        )
+        context = AuthContext()
+        manager.authenticate(context, token)
+        assert context.roles == []
+        with session_factory() as session:
+            assert session.query(models.role_binding_class).count() == 0

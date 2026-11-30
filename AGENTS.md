@@ -9,6 +9,10 @@ SPDX-License-Identifier: MIT
 ## Setup commands
 - In a virtual environment run: `pip install --editable .`
 
+## Lint commands
+- Python: `tol lint`
+- Licence: `tol lint --type license`
+
 ## Test commands
 - Unit tests: `tol test`
 - System tests: `tol test --type system`
