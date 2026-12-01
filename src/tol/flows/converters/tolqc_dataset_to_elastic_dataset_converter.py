@@ -31,7 +31,6 @@ class TolqcDatasetToElasticDatasetConverter(DataObjectToDataObjectOrUpdateConver
         target_to_one = {}
         if data_object.data_assn:
             runs = list(data_object.data_assn)
-            run_ids = [run.data.id for run in runs]
             target_to_one['species'] = self._data_object_factory(
                 'species',
                 runs[0].data.sample.specimen.species.taxon_id
