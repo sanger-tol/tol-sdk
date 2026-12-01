@@ -51,6 +51,11 @@ class TestElasticSpeciesToStsSpeciesConverter(TestCase):
                 'waca_1981': ['waca1'],
                 'isb_wildlife_act_1976': ['isb1'],
                 'protection_of_badgers_act_1992': ['badger1'],
+                'cites_category': ['cites1'],
+                'conservation_list': ['conservation1'],
+                'redlist_category': ['redlist1'],
+                'redlist_population_trend': ['trend1'],
+                'redlist_scopes': ['scope1'],
                 'tolid_prefix': 'abCdeFghi'
             }
         )
@@ -75,7 +80,12 @@ class TestElasticSpeciesToStsSpeciesConverter(TestCase):
                 'marhabreg-2017': ['marhabreg1', 'marhabreg2'],
                 'waca_1981': ['waca1'],
                 'isb_wildlife_act_1976': ['isb1'],
-                'protection_of_badgers_act_1992': ['badger1']
+                'protection_of_badgers_act_1992': ['badger1'],
+                'cites_category': ['cites1'],
+                'conservation_list': ['conservation1'],
+                'redlist_category': ['redlist1'],
+                'redlist_population_trend': ['trend1'],
+                'redlist_scopes': ['scope1']
             }, default=str),
             'prefix': 'abCdeFghi'
         })
