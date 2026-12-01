@@ -514,6 +514,7 @@ def create_standard_models(
         __tablename__ = 'data_source_instance'
 
         id: Mapped[str] = mapped_column(primary_key=True)  # noqa A003
+        description: Mapped[str] = mapped_column(nullable=False)
 
         direct_name: Mapped[str] = mapped_column(nullable=False)
         direct_kwargs: Mapped[dict] = mapped_column(JSONB, nullable=True)
@@ -677,6 +678,7 @@ def create_standard_models(
         __tablename__ = 'web_app'
 
         id: Mapped[str] = mapped_column(primary_key=True)  # noqa A003
+        description: Mapped[str] = mapped_column(nullable=False)
 
         navigation: Mapped[dict] = mapped_column(
             JSONB,
@@ -685,6 +687,14 @@ def create_standard_models(
             server_default='{}'  # noqa P103
         )
         profile_navigation: Mapped[dict] = mapped_column(
+            JSONB,
+            nullable=False,
+            default={},
+            server_default='{}'  # noqa P103
+        )
+        # Default roles for the web app: mapping regex patterns to lists of roles
+        # eg. {".+@sanger.ac.uk": ["sanger", "basic"]}
+        default_roles: Mapped[dict] = mapped_column(
             JSONB,
             nullable=False,
             default={},

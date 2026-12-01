@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
-from typing import Any, NamedTuple, Optional
+from typing import Any, Callable, NamedTuple, Optional
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -44,13 +44,16 @@ class AuthUser(ABC):
         cls,
         sess: Session,
         oidc_id: str,
+        *,
+        on_create: Optional[Callable[[Session, AuthUser], None]] = None,
         **oidc_ext
-    ) -> AuthUser:
+    ) -> tuple[AuthUser, bool]:
         """
         Adds a new `User` row to the DB, with the
         given `oidc_id`, if it doesn't already exist.
 
-        Returns the found row if it does.
+        Returns the user and whether it was created. The optional callback
+        runs before a new user is committed, in the same transaction.
         """
 
     @property
@@ -138,14 +141,15 @@ class AuthToken(ABC):
 class AuthRole:
     """A role, any number of which can be assigned to a user."""
 
-    name: str
+    id: Mapped[int]  # noqa A003
+    name: Mapped[str]
 
 
 class AuthRoleBinding:
     """An assignment of a role to a user."""
 
-    user_id: str
-    role_id: str
+    user_id: int
+    role_id: int
 
 
 class AuthKeycloakInfo(ABC):
@@ -330,6 +334,7 @@ def create_models(
             cls,
             sess: Session,
             oidc_id: str,
+            on_create: Optional[Callable[[Session, AuthUser], None]],
             **oidc_ext
         ) -> User:
 
@@ -340,6 +345,9 @@ def create_models(
                 **{name: oidc_id},
             )
             sess.add(new_user)
+            if on_create is not None:
+                sess.flush()
+                on_create(sess, new_user)
             sess.commit()
 
             return new_user
@@ -349,8 +357,10 @@ def create_models(
             cls,
             sess: Session,
             oidc_id: str,
+            *,
+            on_create: Optional[Callable[[Session, AuthUser], None]] = None,
             **oidc_ext
-        ) -> User:
+        ) -> tuple[User, bool]:
 
             user = cls.__one_or_none(
                 sess,
@@ -358,13 +368,14 @@ def create_models(
             )
 
             if user is not None:
-                return user
+                return user, False
 
             return cls.__add(
                 sess,
                 oidc_id,
+                on_create,
                 **oidc_ext
-            )
+            ), True
 
         @property
         def role_names(self) -> list[str]:

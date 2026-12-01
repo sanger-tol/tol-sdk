@@ -6,6 +6,12 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## tol-sdk `4.2.0`
+
+30-11-2026
+
+- Add description and default_roles columns to WebApp model
+
 ## tol-sdk `4.1.4`
 
 26-11-2026
