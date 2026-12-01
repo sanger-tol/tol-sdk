@@ -692,6 +692,8 @@ def create_standard_models(
             default={},
             server_default='{}'  # noqa P103
         )
+        # Default roles for the web app: mapping regex patterns to lists of roles
+        # eg. {".+@sanger.ac.uk": ["sanger", "basic"]}
         default_roles: Mapped[dict] = mapped_column(
             JSONB,
             nullable=False,
