@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 30-11-2026
 
 - Add description and default_roles columns to WebApp model
+- Add TolqcDatasetToElasticDatasetConverter
 
 ## tol-sdk `4.1.4`
 
