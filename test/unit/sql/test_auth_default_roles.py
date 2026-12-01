@@ -6,9 +6,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from flask import Flask
+
 import pytest
+
 import requests
+
 import responses
+
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 
