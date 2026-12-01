@@ -54,6 +54,7 @@ def insert_board_hierarchy(
             'api_name': 'elastic-test',
             'api_kwargs': {},
             'publish': True,
+            'description': 'Test data source instance',
             'ui_api_details': {
                 'url': 'http://example.com',
                 'apiPath': '/v1/data',
