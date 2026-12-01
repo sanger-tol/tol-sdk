@@ -12,6 +12,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import urlencode
 
 from requests.auth import HTTPBasicAuth
+
 from sqlalchemy.orm import Session
 
 from .models import AuthUser, ModelClass, ModelTuple, create_models
