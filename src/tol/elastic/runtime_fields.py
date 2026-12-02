@@ -37,8 +37,10 @@ class ElasticRuntimeFields(RuntimeFields):
     @classmethod
     def __generate_dependencies_exist_guard(cls, dependencies: list[str]):
         if dependencies:
-            # Return the two checks that need to be made for each dependency, for every dependency
-            # (separated by && operators)
+            # We have to add an explicit guard in the Elastic script in case a field does not
+            # exist on the current document. If it tries to access such a field, the whole
+            # request will fail returning 500, when users are expecting it to silently ignore
+            # unavailable fields
             return ' && '.join([
                 f"doc.containsKey('{dep}') && "
                 f"doc['{dep}'].size() > 0" for dep in dependencies
