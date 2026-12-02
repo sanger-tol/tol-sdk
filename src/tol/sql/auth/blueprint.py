@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import re
 import ssl
 from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
@@ -12,7 +13,9 @@ from urllib.parse import urlencode
 
 from requests.auth import HTTPBasicAuth
 
-from .models import ModelClass, ModelTuple, create_models
+from sqlalchemy.orm import Session
+
+from .models import AuthUser, ModelClass, ModelTuple, create_models
 from ..session import SessionFactory, create_session_factory
 from ...api_base.auth import (
     AuthBlueprint,
@@ -25,6 +28,7 @@ from ...api_base.auth import (
 from ...api_base.auth.abc import AuthorisationManager
 from ...api_base.misc import AuthContext
 from ...core import HttpClient
+from ...sources.quasar import quasar
 
 
 class DbAuthManager(AuthManager):
@@ -52,7 +56,8 @@ class DbAuthManager(AuthManager):
         oidc_id_target: str,
         oidc_ext_mapping: dict[str, str],
         authorisation_manager: AuthorisationManager,
-        keycloak_registration: bool = False
+        keycloak_registration: bool = False,
+        web_app_id: Optional[str] = None,
     ) -> None:
         """
         Initialize the database authentication manager.
@@ -73,6 +78,9 @@ class DbAuthManager(AuthManager):
         self.__ext_map = oidc_ext_mapping
         self.__authorisation_manager = authorisation_manager
         self.__keycloak_registration = keycloak_registration
+        if web_app_id == '':
+            raise ValueError('web_app_id must not be empty')
+        self.__web_app_id = web_app_id
 
     def login(self) -> dict[str, str]:
         """
@@ -130,8 +138,10 @@ class DbAuthManager(AuthManager):
                 - Any additional user attributes from the database
                 - Any token-related extra information
         """
-        oidc_id, oidc_ext = self.__get_oidc_details(token)
-        user_id, user_ext = self.__get_or_create_user(oidc_id, oidc_ext)
+        oidc_id, oidc_ext, email, email_verified = self.__get_oidc_details(token)
+        user_id, user_ext = self.__get_or_create_user(
+            oidc_id, oidc_ext, email, email_verified
+        )
         token_extra = self.__get_or_create_token(token, user_id)
 
         return {**token_extra, **user_ext, 'oidc_id': oidc_id}
@@ -234,9 +244,12 @@ class DbAuthManager(AuthManager):
             if users:
                 user = users[0]
             else:
-                user = user_model.get_or_create(
+                user, _ = user_model.get_or_create(
                     sess,
                     email,
+                    on_create=lambda session, new_user: self.__apply_default_roles(
+                        session, new_user, email, decoded_token.get('email_verified')
+                    ),
                     name=name,
                     email=email,
                 )
@@ -330,7 +343,9 @@ class DbAuthManager(AuthManager):
         )
         r.raise_for_status()
 
-    def __get_oidc_details(self, token: str) -> tuple[str, dict[str, Any]]:
+    def __get_oidc_details(
+        self, token: str
+    ) -> tuple[str, dict[str, Any], Any, Any]:
         """
         Fetch user details from the OIDC provider using an access token.
 
@@ -344,6 +359,7 @@ class DbAuthManager(AuthManager):
             tuple: A tuple containing:
                 - str: User's OIDC identifier
                 - dict: Mapped additional user attributes
+                - The email and email_verified claims, if present
 
         Raises:
             requests.HTTPError: If the user info request fails
@@ -360,7 +376,12 @@ class DbAuthManager(AuthManager):
 
         json_return = r.json()
 
-        return (json_return[self.__oidc_id_target], self.__map_oidc_extra(json_return))
+        return (
+            json_return[self.__oidc_id_target],
+            self.__map_oidc_extra(json_return),
+            json_return.get('email'),
+            json_return.get('email_verified'),
+        )
 
     def __get_user_details_for_token(
         self, token: str
@@ -398,7 +419,7 @@ class DbAuthManager(AuthManager):
                 return str(user.id), user.role_names, memberships
 
     def __get_or_create_user(
-        self, oidc_id: str, oidc_ext: dict[str, Any]
+        self, oidc_id: str, oidc_ext: dict[str, Any], email: Any, email_verified: Any
     ) -> tuple[int, dict[str, Any]]:
         """
         Get an existing user or create a new one using OIDC information.
@@ -409,6 +430,8 @@ class DbAuthManager(AuthManager):
         Args:
             oidc_id: The user's OIDC identifier
             oidc_ext: Additional user attributes from OIDC mapping
+            email: Email claim from the OIDC userinfo response
+            email_verified: Email verification claim from the OIDC userinfo response
 
         Returns:
             tuple: A tuple containing:
@@ -418,10 +441,62 @@ class DbAuthManager(AuthManager):
         user_model = self.__models.user_class
 
         with self.__session_factory() as sess:
-            user = user_model.get_or_create(sess, oidc_id, **oidc_ext)
+            user, _ = user_model.get_or_create(
+                sess,
+                oidc_id,
+                on_create=lambda session, new_user: self.__apply_default_roles(
+                    session, new_user, email, email_verified
+                ),
+                **oidc_ext
+            )
             userinfo_ext = self.__get_user_ext(user)
 
             return user.id, userinfo_ext
+
+    def __apply_default_roles(
+        self, sess: Session, user: AuthUser, email: Any, email_verified: Any
+    ) -> None:
+        if self.__web_app_id is None:
+            return
+
+        web_app = quasar().get_one('web_app', self.__web_app_id)
+        if web_app is None:
+            raise ValueError(f'Web app {self.__web_app_id!r} not found in Quasar')
+        rules = web_app.default_roles
+        if not isinstance(rules, dict):
+            raise ValueError('default_roles must be a mapping of patterns to role names')
+        if rules and (not isinstance(email, str) or not email):
+            raise ValueError('An email is required to apply default roles')
+
+        role_names: set[str] = set()
+        for pattern, names in rules.items():
+            if not isinstance(pattern, str) or not isinstance(names, list) or not all(
+                isinstance(name, str) and name for name in names
+            ):
+                raise ValueError('default_roles must map regex strings to lists of role names')
+            try:
+                matches = re.fullmatch(pattern, email) is not None
+            except re.error as exc:
+                raise ValueError(f'Invalid default role pattern {pattern!r}') from exc
+            if matches:
+                role_names.update(names)
+
+        if not role_names:
+            return
+        if email_verified is not True:
+            raise ForbiddenError('A verified email is required for default roles')
+
+        role_model = self.__models.role_class
+        roles = sess.query(role_model).filter(role_model.name.in_(role_names)).all()
+        missing = role_names - {role.name for role in roles}
+        if missing:
+            raise ValueError(f'Unknown default roles: {", ".join(sorted(missing))}')
+        binding_model = self.__models.role_binding_class
+        for role in roles:
+            binding = binding_model()
+            binding.user_id = user.id
+            binding.role_id = role.id
+            sess.add(binding)
 
     def __get_user_ext(self, user: Any) -> dict[str, Any]:
         """
@@ -719,6 +794,7 @@ def __db_auth_manager(
     prefix_with_name: bool,
     authorisation_manager: Optional[AuthorisationManager] = None,
     keycloak_registration: bool = False,
+    web_app_id: Optional[str] = None,
 ) -> tuple[DbAuthManager, ModelTuple]:
     """
     Create a database authentication manager with all required components.
@@ -768,7 +844,8 @@ def __db_auth_manager(
         oidc_id_target,
         oidc_ext_mapping,
         authorisation_manager,
-        keycloak_registration
+        keycloak_registration,
+        web_app_id,
     )
 
     return auth_manager, model_tuple
@@ -791,7 +868,8 @@ def db_auth_blueprint(
     token_expiry_delta: timedelta = timedelta(days=7),
     oidc_id_target: str = 'email',
     oidc_ext_mapping: dict[str, str] = {},
-    keycloak_registration: bool = False
+    keycloak_registration: bool = False,
+    web_app_id: Optional[str] = None,
 ) -> DbAuthBlueprint:
     """
     Create a Flask Blueprint for database-backed authentication with OIDC.
@@ -826,6 +904,7 @@ def db_auth_blueprint(
         oidc_ext_mapping: Dictionary mapping OIDC response field names to local
                          user attribute names for additional user information
         keycloak_registration: Enable Keycloak JWT authentication and user registration
+        web_app_id: Optional Quasar WebApp ID for assigning default roles to new users
 
     Returns:
         DbAuthBlueprint: Flask Blueprint instance containing authentication endpoints
@@ -855,7 +934,8 @@ def db_auth_blueprint(
         oidc_ext_mapping,
         prefix_with_name,
         authorisation_manager=authorisation_manager,
-        keycloak_registration=keycloak_registration
+        keycloak_registration=keycloak_registration,
+        web_app_id=web_app_id,
     )
 
     auth_bp = DbAuthBlueprint(auth_manager, url_prefix, models)
