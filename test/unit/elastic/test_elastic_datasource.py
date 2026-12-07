@@ -6,6 +6,8 @@ from datetime import datetime
 from typing import cast
 from unittest import mock
 
+from elasticsearch.exceptions import TransportError
+
 import pytest
 
 from tol.core import (
@@ -296,7 +298,11 @@ class TestElasticDataSource:
             'field7', 'field8', 'field5.value', 'relationship.id.value'
         }
 
-    def test_upsert(self, mock_elastic_data_source: ElasticDataSource):
+    def test_upsert(
+        self, mock_elastic_data_source: ElasticDataSource, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setattr(mock_elastic_data_source, '_SEARCH_MAX_RETRIES', 1)
+        monkeypatch.setattr(mock_elastic_data_source, '_UPDATE_MAX_RETRIES', 2)
         CoreDataObject = mock_elastic_data_source.data_object_factory  # noqa N806
 
         objects = [
@@ -404,7 +410,7 @@ class TestElasticDataSource:
         mock_elastic_data_source.helpers.streaming_bulk.assert_called_once()
         assert mock_elastic_data_source.helpers.streaming_bulk.call_args.kwargs[
             'max_retries'
-        ] == mock_elastic_data_source._SEARCH_MAX_RETRIES
+        ] == 2
 
     def test_upsert_add_id(self, mock_elastic_data_source: ElasticDataSource):
         CoreDataObject = mock_elastic_data_source.data_object_factory  # noqa N806
@@ -593,6 +599,97 @@ class TestElasticDataSource:
 
         assert mock_elastic_data_source.es.update_by_query.call_count == 2
         assert mock_elastic_data_source.es.tasks.get.call_count == 2
+
+    def test_update_retries_task_wait_timeout(
+        self, mock_elastic_data_source: ElasticDataSource, monkeypatch: pytest.MonkeyPatch
+    ):
+        mock_elastic_data_source.es.update_by_query.return_value = {'task': 'test-task'}
+        mock_elastic_data_source.es.tasks.get.side_effect = [
+            TransportError(500, 'timeout_exception', 'timed out after [1s/1000ms]'),
+        ] * 7 + [
+            {'completed': True, 'response': {'failures': [], 'version_conflicts': 0}},
+        ]
+        monkeypatch.setattr(mock_elastic_data_source, '_SEARCH_MAX_RETRIES', 0)
+        monkeypatch.setattr(mock_elastic_data_source, '_UPDATE_MAX_RETRIES', 0)
+        monkeypatch.setattr(mock_elastic_data_source, '_TASK_WAIT_MAX_RETRIES', 7)
+        monkeypatch.setattr('tol.elastic.elastic_datasource.time.sleep', lambda _: None)
+
+        mock_elastic_data_source.update(
+            'obj_type', [(None, {'field1': 'value1'})], candidate_key=['field1']
+        )
+
+        assert mock_elastic_data_source.es.update_by_query.call_count == 1
+        assert mock_elastic_data_source.es.tasks.get.call_count == 8
+
+    def test_update_task_wait_timeout_exhausts_retries(
+        self, mock_elastic_data_source: ElasticDataSource, monkeypatch: pytest.MonkeyPatch
+    ):
+        mock_elastic_data_source.es.update_by_query.return_value = {'task': 'test-task'}
+        mock_elastic_data_source.es.tasks.get.side_effect = TransportError(
+            500, 'timeout_exception', 'timed out after [1s/1000ms]'
+        )
+        delays = []
+        monkeypatch.setattr('tol.elastic.elastic_datasource.time.sleep', delays.append)
+        monkeypatch.setattr('tol.elastic.elastic_datasource.random.uniform', lambda a, b: 0)
+
+        with pytest.raises(DataSourceError, match='timeout_exception'):
+            mock_elastic_data_source.update(
+                'obj_type', [(None, {'field1': 'value1'})], candidate_key=['field1']
+            )
+
+        max_retries = ElasticDataSource._TASK_WAIT_MAX_RETRIES
+        assert mock_elastic_data_source.es.tasks.get.call_count == max_retries + 1
+        mock_elastic_data_source.es.update_by_query.assert_called_once()
+        assert len(delays) == max_retries
+        assert 590 <= sum(delays) <= 630
+
+    def test_search_uses_search_backoff_retries(
+        self, mock_elastic_data_source: ElasticDataSource, monkeypatch: pytest.MonkeyPatch
+    ):
+        mock_elastic_data_source.es.search.side_effect = TransportError(
+            429, 'rejected', 'too many requests'
+        )
+        monkeypatch.setattr(mock_elastic_data_source, '_SEARCH_MAX_RETRIES', 1)
+        monkeypatch.setattr(mock_elastic_data_source, '_UPDATE_MAX_RETRIES', 0)
+        monkeypatch.setattr('tol.elastic.elastic_datasource.time.sleep', lambda _: None)
+
+        with pytest.raises(TransportError):
+            mock_elastic_data_source._search_with_backoff(index='test')
+
+        assert mock_elastic_data_source.es.search.call_count == 2
+
+    def test_update_submission_uses_update_backoff_retries(
+        self, mock_elastic_data_source: ElasticDataSource, monkeypatch: pytest.MonkeyPatch
+    ):
+        mock_elastic_data_source.es.update_by_query.side_effect = TransportError(
+            429, 'rejected', 'too many requests'
+        )
+        monkeypatch.setattr(mock_elastic_data_source, '_SEARCH_MAX_RETRIES', 0)
+        monkeypatch.setattr(mock_elastic_data_source, '_UPDATE_MAX_RETRIES', 2)
+        monkeypatch.setattr('tol.elastic.elastic_datasource.time.sleep', lambda _: None)
+
+        with pytest.raises(TransportError):
+            mock_elastic_data_source._update_by_query_with_backoff(index='test', body={})
+
+        assert mock_elastic_data_source.es.update_by_query.call_count == 3
+
+    def test_update_retries_version_conflicts_with_update_limit(
+        self, mock_elastic_data_source: ElasticDataSource, monkeypatch: pytest.MonkeyPatch
+    ):
+        mock_elastic_data_source.es.update_by_query.return_value = {'task': 'test-task'}
+        mock_elastic_data_source.es.tasks.get.return_value = {
+            'completed': True, 'response': {'failures': [], 'version_conflicts': 1}
+        }
+        monkeypatch.setattr(mock_elastic_data_source, '_SEARCH_MAX_RETRIES', 0)
+        monkeypatch.setattr(mock_elastic_data_source, '_UPDATE_MAX_RETRIES', 2)
+        monkeypatch.setattr('tol.elastic.elastic_datasource.time.sleep', lambda _: None)
+
+        with pytest.raises(DataSourceError, match='Update failed after 3 attempts'):
+            mock_elastic_data_source.update(
+                'obj_type', [(None, {'field1': 'value1'})], candidate_key=['field1']
+            )
+
+        assert mock_elastic_data_source.es.update_by_query.call_count == 3
 
     def test_get_list(self, mock_elastic_data_source: ElasticDataSource):
         mock_elastic_data_source.helpers.scan.return_value = [
@@ -1234,6 +1331,18 @@ class TestElasticDataSource:
                         },
                         'field_4': {
                             'type': 'boolean'
+                        },
+                        'field_5': {
+                            'properties': {
+                                'name': {'type': 'keyword'},
+                                'value': {'type': 'long'}
+                            }
+                        },
+                        'field_6': {
+                            'type': 'nested',
+                            'properties': {
+                                'name': {'type': 'keyword'}
+                            }
                         }
                     }
                 }
@@ -1242,10 +1351,64 @@ class TestElasticDataSource:
         expected = {'field_1': 'str',
                     'field_2': 'datetime',
                     'field_3': 'int',
-                    'field_4': 'bool'}
+                    'field_4': 'bool',
+                    'field_5': 'dict',
+                    'field_6': 'dict'}
         returned = mock_elastic_data_source._get_attribute_types_for_object_type('index_name')
         mock_elastic_data_source.es.indices.get_mapping.assert_called_once()
         assert returned == expected
+
+    @pytest.mark.parametrize(
+        'relationship_cfg,excluded',
+        [
+            (None, set()),
+            ({'index_name': RelationshipConfig()}, set()),
+            ({'other_type': RelationshipConfig(to_one={'related': 'target'})}, set()),
+            ({'index_name': RelationshipConfig(
+                to_one={
+                    'related': 'target', 'nested_related': 'target',
+                    'flattened_related': 'target', 'name': 'target',
+                },
+                to_many={'other_dict': 'target'},
+            )}, {'related', 'nested_related', 'flattened_related'}),
+        ],
+    )
+    def test_attribute_metadata_excludes_to_one_objects(
+        self, mock_elastic_data_source: ElasticDataSource, relationship_cfg, excluded
+    ):
+        ds = mock_elastic_data_source
+        ds._relationship_cfg = relationship_cfg
+        ds.runtime_fields = {'index_name': {'related.id.value': {'type': 'keyword'}}}
+        ds.provenance_fields = {}
+        ds.es.indices.get_alias.return_value = {'test-index-name': {'aliases': {}}}
+        ds.es.indices.get_mapping.return_value = {
+            'test-index-name': {
+                'mappings': {
+                    'properties': {
+                        'related': {'properties': {'id': {'type': 'keyword'}}},
+                        'nested_related': {
+                            'type': 'nested',
+                            'properties': {'id': {'type': 'keyword'}},
+                        },
+                        'flattened_related': {'type': 'flattened'},
+                        'other_dict': {'properties': {'name': {'type': 'keyword'}}},
+                        'name': {'type': 'keyword'},
+                    },
+                },
+            },
+        }
+
+        with mock.patch.object(type(ds), 'attribute_types', ElasticDataSource.attribute_types):
+            types = ds.attribute_types['index_name']
+            metadata = ds.attribute_metadata['index_name']
+
+        assert set(types) == {
+            'related', 'nested_related', 'flattened_related',
+            'other_dict', 'name', 'related.id.value',
+        } - excluded
+        assert set(metadata) == set(types)
+        assert metadata['other_dict']['python_type'] == 'dict'
+        assert metadata['related.id.value']['python_type'] == 'str'
 
     def test_get_to_one_relationships(self, mock_elastic_data_source: ElasticDataSource):
         rc = RelationshipConfig()

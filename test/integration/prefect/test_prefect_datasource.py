@@ -54,7 +54,11 @@ class TestPrefectDataSource:
                 if key != 'tags':
                     assert fetched.attributes[key] == attributes[key]
             assert 'sdk-integration' in fetched.tags
-            assert fetched.state == 'Scheduled'
+            # A worker may pick up the run between insert and fetch, so
+            # accept any state in the normal lifecycle progression.
+            assert fetched.state in (
+                'Scheduled', 'Late', 'Pending', 'Running', 'Completed'
+            )
         finally:
             datasource.delete('flow_run', [inserted.id])
 

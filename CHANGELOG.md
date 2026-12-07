@@ -6,6 +6,25 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## tol-sdk `4.3.0`
+
+07-12-2026
+
+- Add TolqcDatasetToElasticDatasetConverter
+- Better detection of dict attributes in ElasticDataSource
+
+## tol-sdk `4.2.0`
+
+30-11-2026
+
+- Add description and default_roles columns to WebApp model
+
+## tol-sdk `4.1.4`
+
+26-11-2026
+
+- Better handle task waiting with backoffs in ElasticDataSource
+
 ## tol-sdk `4.1.3`
 
 24-11-2026
