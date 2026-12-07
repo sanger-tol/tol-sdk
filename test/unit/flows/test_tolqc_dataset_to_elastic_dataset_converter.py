@@ -23,7 +23,7 @@ class _MockDataSourceRelational(DataSource, Relational):
         return [
             'dataset', 'data_assn', 'data', 'sample', 'specimen', 'species',
             'genomescope_metrics', 'smudgeplot_metrics', 'folder',
-            'folder_location'
+            'folder_location', 'dataset_status', 'dataset_status_type'
         ]
 
     @property
@@ -36,7 +36,10 @@ class _MockDataSourceRelational(DataSource, Relational):
         rc_dataset.to_many = {
             'data_assn': 'data_assn',
             'genomescope_metrics': 'genomescope_metrics',
-            'smudgeplot_metrics': 'smudgeplot_metrics',
+            'smudgeplot_metrics': 'smudgeplot_metrics'
+        }
+        rc_dataset.to_one = {
+            'dataset_status': 'dataset_status'
         }
 
         rc_data_assn = RelationshipConfig()
@@ -68,6 +71,10 @@ class _MockDataSourceRelational(DataSource, Relational):
         rc_folder.to_one = {
             'folder_location': 'folder_location'
         }
+        rc_dataset_status = RelationshipConfig()
+        rc_dataset_status.to_one = {
+            'dataset_status_type': 'dataset_status_type'
+        }
 
         return {'dataset': rc_dataset,
                 'data_assn': rc_data_assn,
@@ -76,7 +83,8 @@ class _MockDataSourceRelational(DataSource, Relational):
                 'specimen': rc_specimen,
                 'genomescope_metrics': rc_metrics,
                 'smudgeplot_metrics': rc_metrics,
-                'folder': rc_folder}
+                'folder': rc_folder,
+                'dataset_status': rc_dataset_status}
 
     def get_to_one_relation(
         self,
@@ -281,6 +289,28 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
             to_many={'smudgeplot_metrics': [smudgeplot_metrics1]}
         )
 
+        # with dataset.dataset_status.dataset_status_type
+        # nested relationship
+        dataset_status_type1 = CoreDataObject(
+            id_='curated',
+            type_='dataset_status_type',
+            attributes={}
+        )
+
+        dataset_status1 = CoreDataObject(
+            id_='dataset_status1_id',
+            type_='dataset_status',
+            attributes={},
+            to_one={'dataset_status_type': dataset_status_type1}
+        )
+
+        obj5 = CoreDataObject(
+            id_='dataset5_id',
+            type_='dataset',
+            attributes={},
+            to_one={'dataset_status': dataset_status1}
+        )
+
         # testing
         # with no relationships
         converteds = converter.convert(obj1)
@@ -343,6 +373,17 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
                 }
             ],
         })
+
+        with self.assertRaises(StopIteration):
+            next(converteds)
+
+        # with dataset.dataset_status.dataset_status_type relationship
+        converteds = converter.convert(obj5)
+        ret5 = next(converteds)
+        self.assertEqual('dataset5_id', ret5.id)
+        self.assertEqual('dataset', ret5.type)
+        self.assertEqual(ret5.attributes, {'status': 'curated'})
+        assert ret5.species is None
 
         with self.assertRaises(StopIteration):
             next(converteds)

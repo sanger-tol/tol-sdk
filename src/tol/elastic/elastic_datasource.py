@@ -246,7 +246,7 @@ class ElasticDataSource(
                 max_retries=self._TASK_WAIT_MAX_RETRIES,
                 task_id=task_id,
                 wait_for_completion=True,
-                timeout='1s',
+                timeout='5s',
             )
             if task.get('completed'):
                 return task
@@ -1242,6 +1242,8 @@ class ElasticDataSource(
             return 'datetime'
         if type_ == 'boolean':
             return 'bool'
+        if type_ in ['object', 'nested', 'flattened']:
+            return 'dict'
         return type_
 
     def __normalise_runtime_field_type(self, type_: str | None) -> str:
@@ -1319,9 +1321,12 @@ class ElasticDataSource(
         properties = mapping[mapping_key]['mappings']['properties']
         standard_types = {
             'id' if property_name == 'uid' else property_name:
-                self.__map_type(properties[property_name]['type'])
+                # object fields (e.g. dicts, lists of dicts) have no 'type'
+                # key in the mapping, only 'properties'
+                self.__map_type(properties[property_name].get('type', 'object'))
             for property_name in properties
             if 'type' in properties[property_name]
+            or 'properties' in properties[property_name]
         }
         runtime_types = {
             name: self.__map_type(
@@ -1340,7 +1345,13 @@ class ElasticDataSource(
             for name in self.provenance_fields[object_type].keys()
             if not name.endswith('.id')
         } if object_type in self.provenance_fields else {}
-        return standard_types | runtime_types | provenance_types
+        relationship_config = (self.relationship_config or {}).get(object_type)
+        to_one = (relationship_config.to_one or {}) if relationship_config else {}
+        return {
+            name: type_
+            for name, type_ in (standard_types | runtime_types | provenance_types).items()
+            if type_ != 'dict' or name not in to_one
+        }
 
     @property
     @ttl_cache(ttl=3600)

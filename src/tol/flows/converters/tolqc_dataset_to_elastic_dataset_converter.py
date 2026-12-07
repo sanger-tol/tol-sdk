@@ -29,6 +29,9 @@ class TolqcDatasetToElasticDatasetConverter(DataObjectToDataObjectOrUpdateConver
     def convert(self, data_object: DataObject) -> Iterable[DataObject]:
         target_attributes = {}
         target_to_one = {}
+
+        if data_object.dataset_status is not None:
+            target_attributes['status'] = data_object.dataset_status.dataset_status_type.id
         if data_object.data_assn:
             runs = list(data_object.data_assn)
             target_to_one['species'] = self._data_object_factory(
