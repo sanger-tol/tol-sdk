@@ -710,7 +710,14 @@ def create_standard_models(
             ForeignKey('data_source_instance.id'),
             nullable=True,
         )
-
+        # Default roles for the web app: mapping regex patterns to lists of roles
+        # eg. {".+@sanger.ac.uk": ["sanger", "basic"]}
+        default_roles: Mapped[dict] = mapped_column(
+            JSONB,
+            nullable=False,
+            default={},
+            server_default='{}'  # noqa P103
+        )
         boards: Mapped[list[Board]] = relationship(
             back_populates='web_app',
             foreign_keys=[Board.web_app_id]
@@ -720,14 +727,6 @@ def create_standard_models(
         )
         web_app_data_source_instances: Mapped[list['WebAppDataSourceInstance']] = relationship(  # noqa F821
             back_populates='web_app',
-        )
-        # Default roles for the web app: mapping regex patterns to lists of roles
-        # eg. {".+@sanger.ac.uk": ["sanger", "basic"]}
-        default_roles: Mapped[dict] = mapped_column(
-            JSONB,
-            nullable=False,
-            default={},
-            server_default='{}'  # noqa P103
         )
 
     class WebAppDataSourceInstance(base_model_class):
