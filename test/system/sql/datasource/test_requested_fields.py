@@ -22,6 +22,26 @@ class TestRequestedFields:
     Fails to test that unrequested fields are not fetched!
     """
 
+    def test_get_one_with_requested_collection(self, session_factory, models_list):
+        """A detail query can eagerly load multiple related collection rows."""
+        session = session_factory()
+        session.add(models.R1(id_override='parent'))
+        session.add_all([
+            models.R3(id='child-a', ur_r1_id='parent', another_string='first'),
+            models.R3(id='child-b', ur_r1_id='parent', another_string='second'),
+        ])
+        session.commit()
+        session.close()
+
+        sql_ds = create_sql_datasource(models_list, DB_URI)
+        core_data_object(sql_ds)
+
+        result = sql_ds.get_one('r1', 'parent', requested_fields=['r3_plz.another_string'])
+
+        assert result is not None
+        assert result.id == 'parent'
+        assert {child.another_string for child in result.r3_plz} == {'first', 'second'}
+
     def test_single(self, session_factory, models_list):
         """Without relationships"""
 

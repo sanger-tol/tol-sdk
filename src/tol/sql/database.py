@@ -784,7 +784,7 @@ class DefaultDatabase(Database):
         )
         result = in_session.scalars(
             query.filter(model.get_id_column() == instance_id)
-        ).one_or_none()
+        ).unique().one_or_none()
         return result
 
     def __get_tablename_model_dict(
