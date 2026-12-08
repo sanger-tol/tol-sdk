@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tol-sdk"
-version = "4.3.0"
+version = "4.4.0"
 description = "SDK for interaction with ToL, Sanger and external services"
 readme = "README.md"
 authors = [
@@ -46,6 +46,7 @@ benchling = ["benchling-sdk"]
 elastic = ["elasticsearch == 7.17.9"]
 irods = ["python-irodsclient == 3.1.0"]
 jira = ["atlassian-python-api==3.41.14"]
+keeper = ["keepercommander"]
 json = ["minio == 7.2.15"]
 mysql = ["mysql-connector-python==9.5.0"]
 postgresql = ["SQLAlchemy == 2.0.35", "psycopg2-binary == 2.9.13"]
@@ -67,6 +68,7 @@ all = [
     "tol-sdk[irods]",
     "tol-sdk[jira]",
     "tol-sdk[json]",
+    "tol-sdk[keeper]",
     "tol-sdk[mysql]",
     "tol-sdk[postgresql]",
     "tol-sdk[prefect]",
