@@ -14,6 +14,7 @@ import click
 
 from dotenv import load_dotenv
 
+from .env import env
 from ..core import (
     DataSourceFilter,
     DataSourceUtils
@@ -60,6 +61,9 @@ def get_source_choices(ctx):
 )
 def cli(env_file):
     pass
+
+
+cli.add_command(env)
 
 
 @cli.command()
