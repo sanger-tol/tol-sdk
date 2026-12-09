@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
 ## tol-sdk `4.4.1`
 
 - Move portaldb location
+- Remove tol.sources.portal
 
 ## tol-sdk `4.4.0`
 
