@@ -6,6 +6,10 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## tol-sdk `4.4.1`
+
+- Move portaldb location
+
 ## tol-sdk `4.4.0`
 
 - Add `tol env` command
