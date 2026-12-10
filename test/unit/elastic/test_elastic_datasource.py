@@ -1331,6 +1331,18 @@ class TestElasticDataSource:
                         },
                         'field_4': {
                             'type': 'boolean'
+                        },
+                        'field_5': {
+                            'properties': {
+                                'name': {'type': 'keyword'},
+                                'value': {'type': 'long'}
+                            }
+                        },
+                        'field_6': {
+                            'type': 'nested',
+                            'properties': {
+                                'name': {'type': 'keyword'}
+                            }
                         }
                     }
                 }
@@ -1339,10 +1351,64 @@ class TestElasticDataSource:
         expected = {'field_1': 'str',
                     'field_2': 'datetime',
                     'field_3': 'int',
-                    'field_4': 'bool'}
+                    'field_4': 'bool',
+                    'field_5': 'dict',
+                    'field_6': 'dict'}
         returned = mock_elastic_data_source._get_attribute_types_for_object_type('index_name')
         mock_elastic_data_source.es.indices.get_mapping.assert_called_once()
         assert returned == expected
+
+    @pytest.mark.parametrize(
+        'relationship_cfg,excluded',
+        [
+            (None, set()),
+            ({'index_name': RelationshipConfig()}, set()),
+            ({'other_type': RelationshipConfig(to_one={'related': 'target'})}, set()),
+            ({'index_name': RelationshipConfig(
+                to_one={
+                    'related': 'target', 'nested_related': 'target',
+                    'flattened_related': 'target', 'name': 'target',
+                },
+                to_many={'other_dict': 'target'},
+            )}, {'related', 'nested_related', 'flattened_related'}),
+        ],
+    )
+    def test_attribute_metadata_excludes_to_one_objects(
+        self, mock_elastic_data_source: ElasticDataSource, relationship_cfg, excluded
+    ):
+        ds = mock_elastic_data_source
+        ds._relationship_cfg = relationship_cfg
+        ds.runtime_fields = {'index_name': {'related.id.value': {'type': 'keyword'}}}
+        ds.provenance_fields = {}
+        ds.es.indices.get_alias.return_value = {'test-index-name': {'aliases': {}}}
+        ds.es.indices.get_mapping.return_value = {
+            'test-index-name': {
+                'mappings': {
+                    'properties': {
+                        'related': {'properties': {'id': {'type': 'keyword'}}},
+                        'nested_related': {
+                            'type': 'nested',
+                            'properties': {'id': {'type': 'keyword'}},
+                        },
+                        'flattened_related': {'type': 'flattened'},
+                        'other_dict': {'properties': {'name': {'type': 'keyword'}}},
+                        'name': {'type': 'keyword'},
+                    },
+                },
+            },
+        }
+
+        with mock.patch.object(type(ds), 'attribute_types', ElasticDataSource.attribute_types):
+            types = ds.attribute_types['index_name']
+            metadata = ds.attribute_metadata['index_name']
+
+        assert set(types) == {
+            'related', 'nested_related', 'flattened_related',
+            'other_dict', 'name', 'related.id.value',
+        } - excluded
+        assert set(metadata) == set(types)
+        assert metadata['other_dict']['python_type'] == 'dict'
+        assert metadata['related.id.value']['python_type'] == 'str'
 
     def test_get_to_one_relationships(self, mock_elastic_data_source: ElasticDataSource):
         rc = RelationshipConfig()

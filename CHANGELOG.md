@@ -6,6 +6,17 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## tol-sdk `4.4.0`
+
+- Add `tol env` command
+
+## tol-sdk `4.3.0`
+
+07-12-2026
+
+- Add TolqcDatasetToElasticDatasetConverter
+- Better detection of dict attributes in ElasticDataSource
+
 ## tol-sdk `4.2.0`
 
 30-11-2026
