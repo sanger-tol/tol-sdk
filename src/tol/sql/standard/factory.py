@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Iterator
 
-from sqlalchemy import ForeignKey, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import (
     Mapped,
@@ -706,10 +706,6 @@ def create_standard_models(
             default={},
             server_default='{}'  # noqa P103
         )
-        default_data_source_instance_id: Mapped[str | None] = mapped_column(
-            ForeignKey('data_source_instance.id'),
-            nullable=True,
-        )
         # Default roles for the web app: mapping regex patterns to lists of roles
         # eg. {".+@sanger.ac.uk": ["sanger", "basic"]}
         default_roles: Mapped[dict] = mapped_column(
@@ -722,9 +718,6 @@ def create_standard_models(
             back_populates='web_app',
             foreign_keys=[Board.web_app_id]
         )
-        default_data_source_instance: Mapped['DataSourceInstance | None'] = relationship(  # noqa F821
-            foreign_keys=[default_data_source_instance_id],
-        )
         web_app_data_source_instances: Mapped[list['WebAppDataSourceInstance']] = relationship(  # noqa F821
             back_populates='web_app',
         )
@@ -733,6 +726,13 @@ def create_standard_models(
         __tablename__ = 'web_app_data_source_instance'
         __table_args__ = (
             UniqueConstraint('web_app_id', 'data_source_instance_id'),
+            # Allow only one join row marked as the default for each web app.
+            Index(
+                'uq_web_app_default_data_source_instance',
+                'web_app_id',
+                unique=True,
+                postgresql_where=text('default_data_source_instance'),
+            ),
         )
 
         id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)  # noqa A003
@@ -744,6 +744,12 @@ def create_standard_models(
         data_source_instance_id: Mapped[str] = mapped_column(
             ForeignKey('data_source_instance.id'),
             nullable=False,
+        )
+        default_data_source_instance: Mapped[bool] = mapped_column(
+            Boolean,
+            nullable=False,
+            default=False,
+            server_default='false',  # noqa P103
         )
 
         web_app: Mapped['WebApp'] = relationship(  # noqa F821
