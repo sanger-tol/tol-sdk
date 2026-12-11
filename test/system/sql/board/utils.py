@@ -34,7 +34,11 @@ def insert_board_hierarchy(
     }
     board_ds.insert('user', list(users.values()))
 
-    web_app = board_ds.data_object_factory('web_app', id_='test_web_app')
+    web_app = board_ds.data_object_factory(
+        'web_app',
+        id_='test_web_app',
+        attributes={'description': 'Test web app'},
+    )
     board_ds.insert('web_app', [web_app])
 
     # build up the data_source_config and data_source_instance
