@@ -366,6 +366,7 @@ def serialise_board_entities(
                 obj.data_source_instance, 'ui_api_details', None)
 
         if obj.type == 'board':
+            result['web_app'] = getattr(obj.to_one_relationships.get('web_app'), 'id', None)
             result['owner_email'] = getattr(obj.user, 'oidc_id', None)
             ctx = ctx_getter()
             result['write_privilege'] = (

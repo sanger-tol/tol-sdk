@@ -117,10 +117,10 @@ def board_blueprint(
     @board_bp.post('/create-board')
     def __create_board_endpoint():
         """
-        POST create a new board with a given title.
+        POST create a new board with an initial view.
 
         Expects a JSON body with the following fields:
-        - title (str, required): The title for the new board.
+        - web_app (str, required): The ID of the web app that owns the board.
         """
 
         payload = request.json or {}
@@ -128,12 +128,22 @@ def board_blueprint(
 
         check_auth_and_required_fields(
             ctx_getter,
-            payload
+            payload,
+            required_fields=['web_app'],
         )
+
+        web_app = payload['web_app']
+        if not isinstance(web_app, str) or not web_app.strip():
+            raise DataSourceError(
+                'Bad Request',
+                'The field "web_app" must be a non-empty string.',
+                400,
+            )
 
         return create_board(
             board_ds=board_ds,
             user_id=ctx.user_id,
+            web_app=web_app,
             ctx_getter=ctx_getter,
         )
 

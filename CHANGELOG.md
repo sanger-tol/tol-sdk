@@ -6,7 +6,15 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## tol-sdk `5.0.0`
+
+15-12-2026
+
+- The ability to have Boards on any app
+
 ## tol-sdk `4.4.0`
+
+09-12-2026
 
 - Add `tol env` command
 

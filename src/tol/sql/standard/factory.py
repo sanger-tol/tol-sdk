@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Iterator
 
-from sqlalchemy import ForeignKey, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import (
     Mapped,
@@ -46,6 +46,7 @@ class StandardModels(IterableABC[type[Model]]):
     view_board: type[Model]
     board: type[Model]
     web_app: type[Model]
+    web_app_data_source_instance: type[Model]
     entity_diff: type[Model]
 
     _user_mixin: type[Any]
@@ -68,10 +69,11 @@ class StandardModels(IterableABC[type[Model]]):
                 self.data_source_config_relationship,
                 self.data_source_config_attribute,
                 self.loader_instance,
+                self.web_app_data_source_instance,
+                self.web_app,
                 self.data_source_instance,
                 self.data_source_config,
                 self.loader,
-                self.web_app,
                 self.entity_diff
             ]
         )
@@ -484,6 +486,15 @@ def create_standard_models(
             foreign_keys=[user_id]
         )
 
+        web_app_id: Mapped[str] = mapped_column(
+            ForeignKey('web_app.id'),
+            nullable=False
+        )
+        web_app: Mapped['WebApp'] = relationship(  # noqa F821
+            back_populates='boards',
+            foreign_keys=[web_app_id]
+        )
+
     class EntityDiff(base_model_class):
         __tablename__ = 'entity_diff'
 
@@ -551,6 +562,9 @@ def create_standard_models(
         zones: Mapped[list['Zone']] = relationship(  # noqa F821
             back_populates='data_source_instance',
             foreign_keys=[Zone.data_source_instance_id]
+        )
+        web_app_data_source_instances: Mapped[list['WebAppDataSourceInstance']] = relationship(  # noqa F821
+            back_populates='data_source_instance',
         )
 
     class DataSourceConfigAttribute(base_model_class):
@@ -700,6 +714,52 @@ def create_standard_models(
             default={},
             server_default='{}'  # noqa P103
         )
+        boards: Mapped[list[Board]] = relationship(
+            back_populates='web_app',
+            foreign_keys=[Board.web_app_id]
+        )
+        web_app_data_source_instances: Mapped[list['WebAppDataSourceInstance']] = relationship(  # noqa F821
+            back_populates='web_app',
+        )
+
+    class WebAppDataSourceInstance(base_model_class):
+        __tablename__ = 'web_app_data_source_instance'
+        __table_args__ = (
+            UniqueConstraint('web_app_id', 'data_source_instance_id'),
+            # Allow only one join row marked as the default for each web app.
+            Index(
+                'uq_web_app_default_data_source_instance',
+                'web_app_id',
+                unique=True,
+                postgresql_where=text('default_data_source_instance'),
+            ),
+        )
+
+        id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)  # noqa A003
+
+        web_app_id: Mapped[str] = mapped_column(
+            ForeignKey('web_app.id'),
+            nullable=False,
+        )
+        data_source_instance_id: Mapped[str] = mapped_column(
+            ForeignKey('data_source_instance.id'),
+            nullable=False,
+        )
+        default_data_source_instance: Mapped[bool] = mapped_column(
+            Boolean,
+            nullable=False,
+            default=False,
+            server_default='false',  # noqa P103
+        )
+
+        web_app: Mapped['WebApp'] = relationship(  # noqa F821
+            back_populates='web_app_data_source_instances',
+            foreign_keys=[web_app_id],
+        )
+        data_source_instance: Mapped['DataSourceInstance'] = relationship(  # noqa F821
+            back_populates='web_app_data_source_instances',
+            foreign_keys=[data_source_instance_id],
+        )
 
     class _UserMixin:
         tours_seen: Mapped[dict] = mapped_column(
@@ -768,5 +828,6 @@ def create_standard_models(
         board=Board,
         entity_diff=EntityDiff,
         web_app=WebApp,
+        web_app_data_source_instance=WebAppDataSourceInstance,
         _user_mixin=_UserMixin
     )
