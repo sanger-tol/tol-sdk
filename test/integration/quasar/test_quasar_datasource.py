@@ -67,7 +67,7 @@ class TestQuasarDataSource:
             if obj.id == 'test':
                 assert 'test' == obj.id
                 assert obj.direct_name == 'elastic'
-                assert obj.api_name == 'portal'
+                assert obj.api_name == 'api'
                 assert obj.publish
             elif obj.id == 'tol_production':
                 assert 'tol_production' == obj.id
