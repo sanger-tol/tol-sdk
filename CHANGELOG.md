@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## tol-sdk `4.5.0`
+## tol-sdk `5.0.0`
 
 15-12-2026
 
