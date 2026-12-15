@@ -117,8 +117,9 @@ class TestEnaDataSource(TestCase):
             page_size=4
         )
 
-        assert total == 7
+        assert total == 6
         self.assertEqual(len(ret), 4)
+
         obj1 = ret[0]
         self.assertEqual(obj1.id, 'GCA_054556025.1')
         self.assertEqual(obj1.collected_by, 'Quanshu Wu and Bingyao Huang') # noqa
@@ -128,11 +129,11 @@ class TestEnaDataSource(TestCase):
         self.assertEqual(obj2.id, 'GCA_054556105.1')
 
         obj3 = ret[2]
-        self.assertEqual(obj3.id, 'GCA_922984935.1')
+        self.assertEqual(obj3.id, 'GCA_922984935.2')
+        self.assertEqual(obj3.sex, 'male')
 
         obj4 = ret[3]
-        self.assertEqual(obj4.id, 'GCA_922984935.2')
-        self.assertEqual(obj4.sex, 'male')
+        self.assertEqual(obj4.id, 'GCA_922990625.1')
 
     def test_relationship_config(self):
         eds = ena()

@@ -11,6 +11,9 @@ SPDX-License-Identifier: MIT
 15-12-2026
 
 - The ability to have Boards on any app
+- Move portaldb location
+- Remove tol.sources.portal
+- Added .env.dev.template
 
 ## tol-sdk `4.4.0`
 

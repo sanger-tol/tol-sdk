@@ -7,7 +7,9 @@ build/
 __pycache__/
 .pytest_cache/
 venv/
-.env*
+.env.dev
+.env.dev.user
+.env.test
 dist/
 .DS_Store
 .dccache

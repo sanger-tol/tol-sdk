@@ -34,7 +34,7 @@ class TestStatusDataSource(TestCase):
     def test_get_list_page_sort_id(self):
         sds = status_data_source()
 
-        portal_url = os.environ['PORTAL_URL']
+        portal_url = os.getenv('PORTAL_URL', 'https://portal.tol.sanger.ac.uk')
 
         f = DataSourceFilter(
             and_={
@@ -42,7 +42,7 @@ class TestStatusDataSource(TestCase):
                     'in_list': {
                         'value': [
                             portal_url,
-                            portal_url + os.getenv('PORTAL_API_PATH') + '/nonsense',
+                            portal_url + os.getenv('PORTAL_API_PATH', '/api/v1') + '/nonsense',
                             'http://nothing.tol.sanger.ac.uk'
                         ]
                     }

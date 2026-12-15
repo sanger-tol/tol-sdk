@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, PropertyMock
 import pytest
 
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, configure_mappers, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from tol.sql import model_base
 from tol.sql.auth.models import create_models
@@ -42,11 +42,12 @@ class TestAuthModelCreation:
         disabled_base, disabled_models = create_auth_models(False)
         assert disabled_models.keycloak_info_class is None
         assert 'keycloak_info' not in disabled_base.metadata.tables
+        disabled_base.registry.configure()
 
         enabled_base, enabled_models = create_auth_models(True)
         assert enabled_models.keycloak_info_class is not None
         assert 'keycloak_info' in enabled_base.metadata.tables
-        configure_mappers()
+        enabled_base.registry.configure()
 
 
 class _Example(BaseModel):
