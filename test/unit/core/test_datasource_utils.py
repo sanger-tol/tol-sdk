@@ -47,8 +47,14 @@ def mock_config_datasource() -> DataSource:
                 type_=object_type,
                 id_=object_id,
                 attributes={
-                    'direct_name': 'portal',
-                    'api_name': 'quasar'
+                    'direct_name': 'quasar',
+                    'api_name': 'api',
+                    'api_kwargs': {
+                        'url': 'http://example.com',
+                        'api_path': '/api',
+                        'api_data_path': '/data',
+                        'dataspace': 'dataspace'
+                    }
                 }
             )
 
@@ -162,7 +168,7 @@ class TestUtils:
     ) -> None:
 
         ds = DataSourceUtils.get_datasource_by_name(
-            name='portal',
+            name='quasar',
             environment='test'
         )
         assert isinstance(ds, DataSource)
