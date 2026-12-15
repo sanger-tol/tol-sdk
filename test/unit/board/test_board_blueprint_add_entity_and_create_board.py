@@ -52,12 +52,13 @@ class TestBoardBlueprintAddEntityAndCreateBoard:
 
         cast(MagicMock, board_ds).data_object_factory.side_effect = _factory
         cast(MagicMock, board_ds).get_one.side_effect = (
-            lambda type_, id_: _factory(type_=type_, id_=id_) if type_ == 'user' else None
+            lambda type_, id_: _factory(type_=type_, id_=id_)
+            if type_ in ('user', 'web_app') else None
         )
 
         r = board_client.post(
             '/create-board',
-            json={}
+            json={'web_app': 'app1'}
         )
 
         assert r.status_code == 201
@@ -67,6 +68,7 @@ class TestBoardBlueprintAddEntityAndCreateBoard:
         assert payload['type'] == 'board'
         assert payload['title'] == 'Untitled board'
         assert payload['config'] == {}
+        assert payload['web_app'] == 'app1'
         assert payload['order'] == ['v_view123456789']
         assert payload['owner_email'] == 'user@example.com'
         children = (
@@ -80,6 +82,47 @@ class TestBoardBlueprintAddEntityAndCreateBoard:
 
         inserted_types = [call.args[0] for call in cast(MagicMock, board_ds).insert.call_args_list]
         assert inserted_types == ['board', 'view', 'view_board']
+        board_obj = cast(MagicMock, board_ds).insert.call_args_list[0].args[1][0]
+        assert board_obj.to_one_relationships['web_app'].id == 'app1'
+
+    @pytest.mark.parametrize('web_app', [None, '', '  ', 123, [], {}])
+    def test_create_board__invalid_web_app(
+        self,
+        board_auth_ctx: AuthContext,
+        board_client: FlaskClient,
+        board_ds: SqlDataSource,
+        web_app: Any,
+    ):
+        board_auth_ctx.user_id = '100'
+
+        with pytest.raises(DataSourceError) as exc:
+            board_client.post('/create-board', json={'web_app': web_app})
+
+        assert exc.value.status_code == 400
+        cast(MagicMock, board_ds).insert.assert_not_called()
+
+    def test_create_board__missing_web_app(
+        self, board_auth_ctx: AuthContext, board_client: FlaskClient, board_ds: SqlDataSource,
+    ):
+        board_auth_ctx.user_id = '100'
+
+        with pytest.raises(DataSourceError) as exc:
+            board_client.post('/create-board', json={})
+
+        assert exc.value.status_code == 400
+        cast(MagicMock, board_ds).insert.assert_not_called()
+
+    def test_create_board__web_app_not_found(
+        self, board_auth_ctx: AuthContext, board_client: FlaskClient, board_ds: SqlDataSource,
+    ):
+        board_auth_ctx.user_id = '100'
+        cast(MagicMock, board_ds).get_one.return_value = None
+
+        with pytest.raises(DataSourceError) as exc:
+            board_client.post('/create-board', json={'web_app': 'missing'})
+
+        assert exc.value.status_code == 404
+        cast(MagicMock, board_ds).insert.assert_not_called()
 
     def test_create_board__404_snake_case_alias_removed(
         self,
@@ -154,10 +197,11 @@ class TestBoardBlueprintAddEntityAndCreateBoard:
 
         cast(MagicMock, board_ds).data_object_factory.side_effect = _factory
         cast(MagicMock, board_ds).get_one.side_effect = (
-            lambda type_, id_: _factory(type_=type_, id_=id_) if type_ == 'user' else None
+            lambda type_, id_: _factory(type_=type_, id_=id_)
+            if type_ in ('user', 'web_app') else None
         )
 
-        r = board_client.post('/create-board', json={})
+        r = board_client.post('/create-board', json={'web_app': 'app1'})
         assert r.status_code == 201
 
         factory_calls = cast(MagicMock, board_ds).data_object_factory.call_args_list

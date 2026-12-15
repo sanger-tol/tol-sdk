@@ -106,7 +106,12 @@ def mock_board_hierarchy(
     # build up the exposed types
     for t in type_hierarchy:
         objs[t] = {
-            k: mock_board_obj(t, id_=k, user_id=user_id)
+            k: mock_board_obj(
+                t,
+                id_=k,
+                user_id=user_id,
+                to_one={'web_app': mock_board_obj('web_app', 'app1')} if t == 'board' else None,
+            )
             for k, (user_id, _)
             in obj_hierachy.get(t, {}).items()
         }

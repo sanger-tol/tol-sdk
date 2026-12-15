@@ -105,6 +105,7 @@ class TestBoardBlueprintGetEntity:
         payload = r.get_json()
         assert payload['id'] == 'b_I'
         assert payload['type'] == 'board'
+        assert payload['web_app'] == 'app1'
         assert 'v_a' in payload['order']
 
         view_data = payload['children']['v_a']
