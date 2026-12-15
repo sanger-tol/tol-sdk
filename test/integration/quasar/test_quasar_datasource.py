@@ -45,7 +45,7 @@ class TestQuasarDataSource:
 
         # Just pick out a few attributes here to test
         assert obj1.direct_name == 'elastic'
-        assert obj1.api_name == 'portal'
+        assert obj1.api_name == 'api'
         assert obj1.publish
         with pytest.raises(StopIteration):
             next(ret)
@@ -72,5 +72,5 @@ class TestQuasarDataSource:
             elif obj.id == 'tol_production':
                 assert 'tol_production' == obj.id
                 assert obj.direct_name == 'elastic'
-                assert obj.api_name == 'portal'
+                assert obj.api_name == 'api'
                 assert obj.publish
