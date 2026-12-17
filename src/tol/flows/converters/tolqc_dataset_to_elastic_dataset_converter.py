@@ -27,42 +27,49 @@ class TolqcDatasetToElasticDatasetConverter(DataObjectToDataObjectOrUpdateConver
         self._data_object_factory = data_object_factory
 
     def convert(self, data_object: DataObject) -> Iterable[DataObject]:
-        target_attributes = {}
+        target_attributes = {
+            'modified_at': data_object.modified_at,
+            'name': data_object.name}
         target_to_one = {}
 
-        if data_object.dataset_status is not None:
-            target_attributes['status'] = data_object.dataset_status.dataset_status_type.id
+        if data_object.status is not None:
+            target_attributes['status'] = data_object.status.status_type.id
         if data_object.data_assn:
             runs = list(data_object.data_assn)
             target_to_one['species'] = self._data_object_factory(
                 'species',
-                runs[0].data.sample.specimen.species.taxon_id
+                str(runs[0].data.sample.specimen.species.taxon_id)
             )
 
-        # Currently we need to combine lists of images from different metric instances
+        # Currently we need to use the latest metric instance for each metric_type
         # into a single list per metric
         # Later we will only convert the metric that has passed QC
-        for metric in ['genomescope', 'smudgeplot']:
-            rel_name = f'{metric}_metrics'
+        for metric_type in ['genomescope', 'smudgeplot']:
+            rel_name = f'{metric_type}_metrics'
             if hasattr(data_object, rel_name):
                 metrics = getattr(data_object, rel_name)
+                latest_metric = None
                 for metric_instance in metrics:
                     if metric_instance.folder is not None \
-                            and metric_instance.folder.image_file_list is not None:
-                        if f'{metric}_images' not in target_attributes:
-                            target_attributes[f'{metric}_images'] = []
-                        target_attributes[f'{metric}_images'].extend([
-                            {
-                                'url':
-                                    convert_s3_to_https(
-                                        f'{metric_instance.folder.folder_location.uri_prefix}'
-                                        f'/{metric_instance.folder.id}'
-                                        '/' + file.get('file', '')
-                                    ),
-                                'caption': file.get('caption')
-                            }
-                            for file in metric_instance.folder.image_file_list
-                        ])
+                            and metric_instance.folder.image_file_list is not None \
+                            and (latest_metric is None
+                                 or metric_instance.modified_at > latest_metric.modified_at):
+                        latest_metric = metric_instance
+                if latest_metric is not None:
+                    if f'{metric_type}_images' not in target_attributes:
+                        target_attributes[f'{metric_type}_images'] = []
+                    target_attributes[f'{metric_type}_images'].extend([
+                        {
+                            'url':
+                                convert_s3_to_https(
+                                    f'{latest_metric.folder.folder_location.uri_prefix}'
+                                    f'/{latest_metric.folder.id}'
+                                    '/' + file.get('file', '')
+                                ),
+                            'caption': file.get('caption')
+                        }
+                        for file in latest_metric.folder.image_file_list
+                    ])
 
         ret = self._data_object_factory(
             'dataset',

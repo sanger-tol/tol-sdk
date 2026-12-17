@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+from datetime import datetime
 from unittest import (TestCase)
 
 from tol.core import (
@@ -39,7 +40,7 @@ class _MockDataSourceRelational(DataSource, Relational):
             'smudgeplot_metrics': 'smudgeplot_metrics'
         }
         rc_dataset.to_one = {
-            'dataset_status': 'dataset_status'
+            'status': 'dataset_status'
         }
 
         rc_data_assn = RelationshipConfig()
@@ -73,7 +74,7 @@ class _MockDataSourceRelational(DataSource, Relational):
         }
         rc_dataset_status = RelationshipConfig()
         rc_dataset_status.to_one = {
-            'dataset_status_type': 'dataset_status_type'
+            'status_type': 'dataset_status_type'
         }
 
         return {'dataset': rc_dataset,
@@ -159,7 +160,7 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
             id_='species1_id',
             type_='species',
             attributes={
-                'taxon_id': '1234'
+                'taxon_id': 1234
             }
         )
 
@@ -221,7 +222,9 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
         genomescope_metrics1 = CoreDataObject(
             id_='genomescope_metrics1_id',
             type_='genomescope_metrics',
-            attributes={},
+            attributes={
+                'modified_at': datetime(2024, 1, 1)
+            },
             to_one={'folder': folder1}
         )
 
@@ -230,7 +233,8 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
             type_='folder',
             attributes={
                 'image_file_list': [
-                    {'file': 'file4', 'caption': 'caption4'}
+                    {'file': 'file4', 'caption': 'caption4'},
+                    {'file': 'file5', 'caption': 'caption5'}
                 ]
             },
             to_one={'folder_location': folder_location1}
@@ -239,14 +243,18 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
         genomescope_metrics2 = CoreDataObject(
             id_='genomescope_metrics2_id',
             type_='genomescope_metrics',
-            attributes={},
+            attributes={
+                'modified_at': datetime(2024, 1, 2)
+            },
             to_one={'folder': folder3}
         )
 
         genomescope_metrics3 = CoreDataObject(
             id_='genomescope_metrics3_id',
             type_='genomescope_metrics',
-            attributes={}
+            attributes={
+                'modified_at': datetime(2024, 1, 3)
+            }
         )
 
         obj3 = CoreDataObject(
@@ -278,7 +286,9 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
         smudgeplot_metrics1 = CoreDataObject(
             id_='smudgeplot_metrics1_id',
             type_='smudgeplot_metrics',
-            attributes={},
+            attributes={
+                'modified_at': datetime(2024, 1, 1)
+            },
             to_one={'folder': folder2}
         )
 
@@ -301,14 +311,14 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
             id_='dataset_status1_id',
             type_='dataset_status',
             attributes={},
-            to_one={'dataset_status_type': dataset_status_type1}
+            to_one={'status_type': dataset_status_type1}
         )
 
         obj5 = CoreDataObject(
             id_='dataset5_id',
             type_='dataset',
             attributes={},
-            to_one={'dataset_status': dataset_status1}
+            to_one={'status': dataset_status1}
         )
 
         # testing
@@ -342,16 +352,12 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
         self.assertEqual(ret3.attributes, {
             'genomescope_images': [
                 {
-                    'url': 'https://test-bucket.cog.sanger.ac.uk/folder1_id/file1',
-                    'caption': 'caption1'
-                },
-                {
-                    'url': 'https://test-bucket.cog.sanger.ac.uk/folder1_id/file2',
-                    'caption': 'caption2'
-                },
-                {
                     'url': 'https://test-bucket.cog.sanger.ac.uk/folder3_id/file4',
                     'caption': 'caption4'
+                },
+                {
+                    'url': 'https://test-bucket.cog.sanger.ac.uk/folder3_id/file5',
+                    'caption': 'caption5'
                 }
             ],
         })
