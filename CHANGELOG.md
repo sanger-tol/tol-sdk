@@ -6,6 +6,12 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## tol-sdk `5.0.1`
+
+17-12-2026
+
+- Only convert latest genomescope/smudgeplot image set
+
 ## tol-sdk `5.0.0`
 
 15-12-2026
