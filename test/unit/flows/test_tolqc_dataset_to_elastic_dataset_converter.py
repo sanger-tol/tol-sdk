@@ -40,7 +40,7 @@ class _MockDataSourceRelational(DataSource, Relational):
             'smudgeplot_metrics': 'smudgeplot_metrics'
         }
         rc_dataset.to_one = {
-            'dataset_status': 'dataset_status'
+            'status': 'dataset_status'
         }
 
         rc_data_assn = RelationshipConfig()
@@ -74,7 +74,7 @@ class _MockDataSourceRelational(DataSource, Relational):
         }
         rc_dataset_status = RelationshipConfig()
         rc_dataset_status.to_one = {
-            'dataset_status_type': 'dataset_status_type'
+            'status_type': 'dataset_status_type'
         }
 
         return {'dataset': rc_dataset,
@@ -311,14 +311,14 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
             id_='dataset_status1_id',
             type_='dataset_status',
             attributes={},
-            to_one={'dataset_status_type': dataset_status_type1}
+            to_one={'status_type': dataset_status_type1}
         )
 
         obj5 = CoreDataObject(
             id_='dataset5_id',
             type_='dataset',
             attributes={},
-            to_one={'dataset_status': dataset_status1}
+            to_one={'status': dataset_status1}
         )
 
         # testing
