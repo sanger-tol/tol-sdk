@@ -27,16 +27,18 @@ class TolqcDatasetToElasticDatasetConverter(DataObjectToDataObjectOrUpdateConver
         self._data_object_factory = data_object_factory
 
     def convert(self, data_object: DataObject) -> Iterable[DataObject]:
-        target_attributes = {}
+        target_attributes = {
+            'modified_at': data_object.modified_at,
+            'name': data_object.name}
         target_to_one = {}
 
-        if data_object.dataset_status is not None:
-            target_attributes['status'] = data_object.dataset_status.dataset_status_type.id
+        if data_object.status is not None:
+            target_attributes['status'] = data_object.status.status_type.id
         if data_object.data_assn:
             runs = list(data_object.data_assn)
             target_to_one['species'] = self._data_object_factory(
                 'species',
-                runs[0].data.sample.specimen.species.taxon_id
+                str(runs[0].data.sample.specimen.species.taxon_id)
             )
 
         # Currently we need to use the latest metric instance for each metric_type

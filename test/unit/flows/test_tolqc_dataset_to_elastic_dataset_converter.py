@@ -160,7 +160,7 @@ class TestTolqcDatasetToElasticDatasetConverter(TestCase):
             id_='species1_id',
             type_='species',
             attributes={
-                'taxon_id': '1234'
+                'taxon_id': 1234
             }
         )
 
