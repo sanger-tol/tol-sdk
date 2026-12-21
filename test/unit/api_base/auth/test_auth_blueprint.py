@@ -106,6 +106,24 @@ class TestAuthBlueprint:
         assert res.status_code == 200
         assert res.json == json
 
+    def test_logout(
+        self,
+        client: FlaskClient,
+        auth_manager: AuthManager
+    ) -> None:
+        logout_url = 'https://identity.example/logout'
+        auth_manager.logout_url.return_value = logout_url
+
+        res = client.post(
+            '/auth/logout',
+            json={'token': 'access-token', 'id_token': 'id-token'}
+        )
+
+        auth_manager.revoke_token.assert_called_once_with('access-token')
+        auth_manager.logout_url.assert_called_once_with('id-token')
+        assert res.status_code == 200
+        assert res.json == {'success': True, 'logoutUrl': logout_url}
+
 
 class TestAuthError:
     """
