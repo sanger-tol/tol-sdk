@@ -6,6 +6,13 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## tol-sdk `5.0.2`
+
+21-12-2026
+
+- /logout endpoint now handles clearing keycloak session
+- Added new OIDC_LOGOUT_URL
+
 ## tol-sdk `5.0.1`
 
 17-12-2026

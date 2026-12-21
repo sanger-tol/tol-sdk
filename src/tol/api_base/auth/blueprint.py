@@ -76,9 +76,14 @@ class AuthBlueprint(Blueprint):
         def logout():
             body: dict[str, str] = request.json
 
-            self.__manager.revoke_token(body['token'])
+            if body['token']:
+                self.__manager.revoke_token(body['token'])
 
-            return {'success': True}, 200
+            result: dict[str, bool | str] = {'success': True}
+            logout_url = self.__manager.logout_url(body.get('id_token', ''))
+            if logout_url:
+                result['logoutUrl'] = logout_url
+            return result, 200
 
         @self.get('/roles')
         def roles():

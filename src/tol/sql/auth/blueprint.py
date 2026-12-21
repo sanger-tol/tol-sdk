@@ -9,7 +9,7 @@ import re
 import ssl
 from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from requests.auth import HTTPBasicAuth
 
@@ -299,6 +299,22 @@ class DbAuthManager(AuthManager):
         """
         self.__delete_token(token)
         self.__post_revoke(token)
+
+    def logout_url(self, id_token: str = '') -> str:
+        if not self.__config.logout_url:
+            return ''
+
+        url = urlsplit(self.__config.logout_url)
+        params = dict(parse_qsl(url.query, keep_blank_values=True))
+        params['client_id'] = self.__config.client_id
+        if id_token:
+            params['id_token_hint'] = id_token
+        redirect_uri = urlsplit(self.__config.redirect_uri)
+        if redirect_uri.scheme and redirect_uri.netloc:
+            params['post_logout_redirect_uri'] = urlunsplit(
+                (redirect_uri.scheme, redirect_uri.netloc, '/', '', '')
+            )
+        return urlunsplit((url.scheme, url.netloc, url.path, urlencode(params), url.fragment))
 
     def __map_oidc_extra(self, json_return: dict[str, Any]) -> dict[str, Any]:
         """

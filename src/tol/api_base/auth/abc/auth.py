@@ -39,6 +39,9 @@ class AuthManager(ABC):
     ) -> None:
         """Deletes the given token."""
 
+    def logout_url(self, id_token: str = '') -> str:
+        return ''
+
     @abstractmethod
     def authenticate(
         self,

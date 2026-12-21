@@ -33,6 +33,8 @@ class OidcConfig:
     redirect_uri: str
     """The URI to which to redirect after auth"""
 
+    logout_url: str = ''
+
 
 def env_oidc_config() -> OidcConfig:
     """
@@ -47,5 +49,6 @@ def env_oidc_config() -> OidcConfig:
         revoke_url=os.getenv('OIDC_REVOKE_TOKEN_URL', ''),
         client_id=os.getenv('OIDC_CLIENT_ID', ''),
         client_secret=os.getenv('OIDC_CLIENT_SECRET', ''),
-        redirect_uri=os.getenv('OIDC_REDIRECT_URI', '')
+        redirect_uri=os.getenv('OIDC_REDIRECT_URI', ''),
+        logout_url=os.getenv('OIDC_LOGOUT_URL', '')
     )
